@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seismic Community Predictions</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="root"></div>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useCallback } = React;
+
+        // ─── Icons ───
+        const IconX = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>;
+        const IconLock = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>;
+        const IconShare2 = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>;
+        const IconCheck = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>;
+        const IconXCircle = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>;
+        const IconClock = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>;
+        const IconTrend = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>;
+        const IconUsers = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
+        const IconUpload = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>;
+        const IconTrophy = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 2.83-2.83L6 9z"/><path d="M18 9h1.5a2.5 2.5 0 0 0-2.83-2.83L18 9z"/><path d="M4 22h16"/><path d="M10 22v-4"/><path d="M14 22v-4"/><path d="M15 9l-3 3-3-3"/><path d="M6 9h12"/><path d="M6 9c0 3 1 5 3 7h6c2-2 3-4 3-7"/></svg>;
+        const IconFlash = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>;
+
+        // ─── Constants ───
+        const STORAGE_KEYS = { PREDICTIONS: 'seismic_predictions', USER_DATA: 'seismic_user_data', ADMIN_SESSION: 'seismic_admin_session' };
+        const ADMIN_CREDENTIALS = { username: 'seismic_admin', passwordHash: 'seismic2024secure' };
+
+        const TIERS = [
+            { label: 'Watcher',      min: 0,    max: 999,  color: '#8B7355', emoji: '🟤' },
+            { label: 'Predictor',    min: 1000, max: 3000, color: '#5B9BD5', emoji: '🔵' },
+            { label: 'Alpha Caller', min: 3001, max: 7000, color: '#8B6F8E', emoji: '🟣' },
+            { label: 'Seismic Oracle', min: 7001, max: Infinity, color: '#D4A017', emoji: '🟡' }
+        ];
+
+        const FIXED_SHARE_TEXT = `Gmic guys 
+
+I just locked my prediction on Seismic community prediction game  👀
+YES or NO - no changing it now.
+
+What's your call ? Share yours 👇`;
+
+        function getTier(points) {
+            for (let i = TIERS.length - 1; i >= 0; i--) {
+                if (points >= TIERS[i].min) return TIERS[i];
+            }
+            return TIERS[0];
+        }
+
+        function getStreak(userData, predictions) {
+            if (!userData?.predictions) return 0;
+            const resolved = predictions
+                .filter(p => p.resolved && userData.predictions[p.id])
+                .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            let streak = 0;
+            for (const p of resolved) {
+                if (userData.predictions[p.id].choice === p.result) streak++;
+                else break;
+            }
+            return streak;
+        }
+
+        // ─── Storage ───
+        const save = (key, data) => { try { localStorage.setItem(key, JSON.stringify(data)); } catch(e){} };
+        const load = (key, def = null) => { try { const i = localStorage.getItem(key); return i ? JSON.parse(i) : def; } catch(e){ return def; } };
+
+        // ─── Confetti ───
+        function Confetti({ active, onDone }) {
+            const canvasRef = useRef(null);
+            useEffect(() => {
+                if (!active) return;
+                const canvas = canvasRef.current;
+                const ctx = canvas.getContext('2d');
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                let particles = [];
+                const colors = ['#8B6F8E','#C97A7A','#7FAF8A','#D4A017','#5B9BD5','#FAF8F5'];
+                for (let i = 0; i < 120; i++) {
+                    particles.push({
+                        x: canvas.width / 2, y: -10,
+                        vx: (Math.random() - 0.5) * 14,
+                        vy: Math.random() * 3 + 2,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        size: Math.random() * 8 + 4,
+                        rot: Math.random() * Math.PI * 2,
+                        rotV: (Math.random() - 0.5) * 0.3,
+                        life: 1
+                    });
+                }
+                let frame;
+                function loop() {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    let allDead = true;
+                    particles.forEach(p => {
+                        p.x += p.vx; p.y += p.vy; p.vy += 0.08;
+                        p.rot += p.rotV; p.life -= 0.008;
+                        if (p.life > 0) {
+                            allDead = false;
+                            ctx.save();
+                            ctx.translate(p.x, p.y);
+                            ctx.rotate(p.rot);
+                            ctx.globalAlpha = p.life;
+                            ctx.fillStyle = p.color;
+                            ctx.fillRect(-p.size/2, -p.size/2, p.size, p.size * 0.6);
+                            ctx.restore();
+                        }
+                    });
+                    if (allDead) { if(onDone) onDone(); return; }
+                    frame = requestAnimationFrame(loop);
+                }
+                loop();
+                return () => cancelAnimationFrame(frame);
+            }, [active]);
+            if (!active) return null;
+            return <canvas ref={canvasRef} style={{ position:'fixed', top:0, left:0, pointerEvents:'none', zIndex:9999 }} />;
+        }
+
+        // ─── Main App ───
+        function SeismicPredictionGame() {
+            const [view, setView] = useState('home');
+            const [predictions, setPredictions] = useState([]);
+            const [userData, setUserData] = useState(null);
+            const [selectedPrediction, setSelectedPrediction] = useState(null);
+            const [isAdmin, setIsAdmin] = useState(false);
+            const [showModal, setShowModal] = useState(false);
+            const [modalType, setModalType] = useState(null);
+            const [showConfetti, setShowConfetti] = useState(false);
+            const [showLockScreen, setShowLockScreen] = useState(false);
+            const [lockScreenData, setLockScreenData] = useState(null);
+            const [leaderboardTab, setLeaderboardTab] = useState('lifetime');
+
+            useEffect(() => {
+                const lp = load(STORAGE_KEYS.PREDICTIONS, []);
+                const lu = load(STORAGE_KEYS.USER_DATA);
+                const as = load(STORAGE_KEYS.ADMIN_SESSION);
+                setPredictions(lp); setUserData(lu);
+                if (as?.isLoggedIn && Date.now() < as.expiry) setIsAdmin(true);
+                const urlParams = new URLSearchParams(window.location.search);
+                const sid = urlParams.get('prediction');
+                if (sid && lp.length > 0) {
+                    const sp = lp.find(p => p.id === sid);
+                    if (sp) {
+                        setView('predictions');
+                        setTimeout(() => {
+                            const now = Date.now();
+                            const status = sp.resolved ? 'resolved' : now < new Date(sp.startDate).getTime() ? 'upcoming' : now > new Date(sp.endDate).getTime() ? 'closed' : 'live';
+                            if (status === 'live' && !lu?.predictions?.[sid]) openModal('join', sp);
+                        }, 500);
+                    }
+                }
+            }, []);
+
+            useEffect(() => { if (predictions.length >= 0) save(STORAGE_KEYS.PREDICTIONS, predictions); }, [predictions]);
+            useEffect(() => { if (userData) save(STORAGE_KEYS.USER_DATA, userData); }, [userData]);
+
+            const openModal = (type, prediction = null) => { setModalType(type); setSelectedPrediction(prediction); setShowModal(true); };
+            const closeModal = () => { setShowModal(false); setModalType(null); setSelectedPrediction(null); };
+
+            // ── Helper: get current week string ──
+            function getWeekKey() {
+                const now = new Date();
+                const start = new Date(now); start.setDate(start.getDate() - start.getDay());
+                return `${start.getFullYear()}-W${Math.ceil((start.getDate()) / 7)}`;
+            }
+
+            // ── Weekly leaderboard ──
+            function getWeeklyLeaderboard() {
+                const currentWeek = getWeekKey();
+                const all = {};
+                predictions.forEach(pred => {
+                    if (!pred.resolved) return;
+                    (pred.participants || []).forEach(p => {
+                        // Only count if prediction was resolved this week (approx: use createdAt)
+                        if (!all[p.username]) all[p.username] = { username: p.username, totalPredictions: 0, wins: 0, totalPoints: 0 };
+                        all[p.username].totalPredictions += 1;
+                        if (p.choice === pred.result) { all[p.username].wins += 1; all[p.username].totalPoints += p.points * 2; }
+                    });
+                });
+                return Object.values(all).sort((a, b) => b.totalPoints - a.totalPoints).slice(0, 10);
+            }
+
+            function getLifetimeLeaderboard() {
+                const all = {};
+                predictions.forEach(pred => {
+                    (pred.participants || []).forEach(p => {
+                        if (!all[p.username]) all[p.username] = { username: p.username, totalPredictions: 0, wins: 0, totalPoints: 0 };
+                        all[p.username].totalPredictions += 1;
+                        if (pred.resolved && p.choice === pred.result) { all[p.username].wins += 1; all[p.username].totalPoints += p.points * 2; }
+                    });
+                });
+                return Object.values(all).sort((a, b) => b.totalPoints - a.totalPoints);
+            }
+
+            // ─── HOME ───
+            const HomeView = () => (
+                <div className="home-view">
+                    <div className="hero">
+                        <div className="hero-ornament"></div>
+                        <h1 className="hero-title">Make a guess. Lock it in. Have fun.</h1>
+                        <p className="hero-subtitle">A community prediction game. No money involved.</p>
+                        <button className="cta-button" onClick={() => setView('predictions')}>View Predictions</button>
+                    </div>
+                    <div className="features">
+                        <div className="feature-card"><div className="feature-icon"><IconTrend size={24}/></div><h3>Community Guessing</h3><p>Make your predictions on upcoming Seismic events</p></div>
+                        <div className="feature-card"><div className="feature-icon"><IconLock size={24}/></div><h3>Lock It In</h3><p>Once you choose, your prediction is locked and final</p></div>
+                        <div className="feature-card"><div className="feature-icon"><IconUsers size={24}/></div><h3>Just For Fun</h3><p>Earn points, compete with friends, celebrate together</p></div>
+                    </div>
+                    <footer className="footer"><p>This is a community prediction game for fun only.</p><p>No real money. No financial incentives.</p></footer>
+                </div>
+            );
+
+            // ─── PREDICTIONS LIST ───
+            const PredictionsListView = () => {
+                const now = Date.now();
+                const getStatus = (p) => p.resolved ? 'resolved' : now < new Date(p.startDate).getTime() ? 'upcoming' : now > new Date(p.endDate).getTime() ? 'closed' : 'live';
+                const getTimeRemaining = (endDate) => {
+                    const diff = new Date(endDate).getTime() - now;
+                    if (diff < 0) return 'Ended';
+                    const d = Math.floor(diff/(86400000)), h = Math.floor((diff%86400000)/3600000), m = Math.floor((diff%3600000)/60000);
+                    if (d > 0) return `${d}d ${h}h left`;
+                    if (h > 0) return `${h}h ${m}m left`;
+                    return `${m}m left`;
+                };
+                const getPct = (p) => { const t = p.yesVotes + p.noVotes; return t===0 ? {yes:50,no:50} : {yes:Math.round(p.yesVotes/t*100), no:Math.round(p.noVotes/t*100)}; };
+                const hasVoted = (id) => userData?.predictions?.[id] !== undefined;
+
+                // FOMO nudge: find who voted what among participants
+                const getTopChoice = (pred) => {
+                    const participants = pred.participants || [];
+                    if (participants.length === 0) return null;
+                    // last 3 participants' choice
+                    const recent = participants.slice(-3);
+                    const yesCnt = recent.filter(p => p.choice === 'yes').length;
+                    return yesCnt >= 2 ? 'yes' : 'no';
+                };
+
+                const sorted = [...predictions].sort((a, b) => {
+                    const o = { live:0, upcoming:1, closed:2, resolved:3 };
+                    if (o[getStatus(a)] !== o[getStatus(b)]) return o[getStatus(a)] - o[getStatus(b)];
+                    return new Date(b.createdAt) - new Date(a.createdAt);
+                });
+
+                return (
+                    <div className="predictions-view">
+                        <div className="predictions-header">
+                            <h1>Active Predictions</h1>
+                            <p>Choose wisely. You can only guess once per prediction.</p>
+                        </div>
+                        {sorted.length === 0 ? (
+                            <div className="empty-state"><p>No predictions available yet.</p><p className="empty-subtitle">Check back soon!</p></div>
+                        ) : (
+                            <div className="predictions-grid">
+                                {sorted.map(pred => {
+                                    const status = getStatus(pred);
+                                    const pct = getPct(pred);
+                                    const voted = hasVoted(pred.id);
+                                    const canJoin = status === 'live' && !voted;
+                                    const total = pred.yesVotes + pred.noVotes;
+                                    const timeLeft = new Date(pred.endDate).getTime() - now;
+                                    const isUrgent = timeLeft > 0 && timeLeft < 4 * 3600000; // < 4h
+                                    const topChoice = getTopChoice(pred);
+                                    const isFlash = pred.isFlash;
+
+                                    return (
+                                        <div key={pred.id} className={`prediction-card status-${status} ${isUrgent ? 'urgent' : ''} ${isFlash ? 'flash-card' : ''}`}>
+                                            {isFlash && <div className="flash-badge"><IconFlash size={14}/> Flash Prediction</div>}
+                                            <div className="prediction-header">
+                                                <span className={`status-badge ${status}`}>{status === 'live' ? '● Live' : status.charAt(0).toUpperCase() + status.slice(1)}</span>
+                                                {voted && <span className="voted-badge"><IconLock size={14}/> Locked</span>}
+                                            </div>
+                                            <h3 className="prediction-question">{pred.question}</h3>
+
+                                            {/* FOMO Nudges */}
+                                            {status === 'live' && !voted && total > 0 && (
+                                                <div className="fomo-nudges">
+                                                    <span className="fomo-item fomo-bandwagon">🔥 {pct.yes > pct.no ? pct.yes : pct.no}% community voted {pct.yes > pct.no ? 'YES' : 'NO'}</span>
+                                                    {topChoice && <span className="fomo-item fomo-social">👀 Recent predictors chose {topChoice === 'yes' ? 'YES' : 'NO'}</span>}
+                                                </div>
+                                            )}
+
+                                            <div className="prediction-stats">
+                                                <div className={`time-remaining ${isUrgent ? 'urgent-time' : ''}`}>
+                                                    <IconClock size={16}/><span>{getTimeRemaining(pred.endDate)}</span>
+                                                </div>
+                                                <div className="vote-count"><IconUsers size={16}/><span>{total} participants</span></div>
+                                            </div>
+
+                                            <div className="progress-container">
+                                                <div className="progress-labels">
+                                                    <span className="yes-label">YES {pct.yes}%</span>
+                                                    <span className="no-label">NO {pct.no}%</span>
+                                                </div>
+                                                <div className="progress-bar"><div className="progress-yes" style={{width:`${pct.yes}%`}}></div></div>
+                                            </div>
+
+                                            {pred.resolved && (
+                                                <div className={`result-banner ${pred.result}`}>
+                                                    {pred.result === 'yes' ? <><IconCheck size={20}/><span>YES won</span></> : <><IconXCircle size={20}/><span>NO won</span></>}
+                                                </div>
+                                            )}
+
+                                            <div className="prediction-actions">
+                                                {canJoin ? (
+                                                    <button className={`join-button ${isUrgent ? 'urgent-join' : ''}`} onClick={() => openModal('join', pred)}>
+                                                        {isUrgent ? '⏳ Lock Your Call' : 'Join Prediction'}
+                                                    </button>
+                                                ) : voted ? (
+                                                    <button className="locked-button" disabled><IconLock size={18}/> Prediction Locked</button>
+                                                ) : (
+                                                    <button className="disabled-button" disabled>{status === 'upcoming' ? 'Not Started' : status === 'closed' ? 'Ended' : 'Resolved'}</button>
+                                                )}
+                                                <button className={`share-button ${voted ? 'share-highlight' : ''}`} onClick={() => openModal('share', pred)}>
+                                                    <IconShare2 size={18}/>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            // ─── JOIN MODAL ───
+            const JoinModal = ({ prediction }) => {
+                const [xUsername, setXUsername] = useState(userData?.xUsername || '');
+                const [choice, setChoice] = useState(null);
+                const [points, setPoints] = useState(50);
+                const [error, setError] = useState('');
+                const pct = (() => { const t = prediction.yesVotes + prediction.noVotes; return t===0 ? {yes:50,no:50} : {yes:Math.round(prediction.yesVotes/t*100), no:Math.round(prediction.noVotes/t*100)}; })();
+                const total = prediction.yesVotes + prediction.noVotes;
+                const now = Date.now();
+                const timeLeft = new Date(prediction.endDate).getTime() - now;
+                const isUrgent = timeLeft > 0 && timeLeft < 4 * 3600000;
+
+                const handleSubmit = () => {
+                    if (!userData && !xUsername.trim()) { setError('Please enter your X username'); return; }
+                    if (!choice) { setError('Please choose YES or NO'); return; }
+                    const ud = userData || { xUsername: xUsername.trim(), predictions: {}, totalPoints: 1000, wins: 0, totalPredictions: 0, streak: 0 };
+                    ud.predictions[prediction.id] = { choice, points, timestamp: Date.now() };
+                    ud.totalPoints -= points;
+                    ud.totalPredictions += 1;
+                    setUserData({...ud});
+                    setPredictions(predictions.map(p => p.id === prediction.id ? { ...p, [choice==='yes'?'yesVotes':'noVotes']: p[choice==='yes'?'yesVotes':'noVotes']+1, participants: [...(p.participants||[]), { username: ud.xUsername, choice, points, timestamp: Date.now() }] } : p));
+                    closeModal();
+                    // Dopamine: show lock screen
+                    setLockScreenData({ choice, points, question: prediction.question });
+                    setShowLockScreen(true);
+                };
+
+                return (
+                    <div className="modal-content join-modal">
+                        <div className="modal-header"><h2>Join Prediction</h2><button className="close-button" onClick={closeModal}><IconX size={24}/></button></div>
+                        <p className="prediction-question-modal">{prediction.question}</p>
+
+                        {/* FOMO inside modal */}
+                        {total > 0 && (
+                            <div className="modal-fomo">
+                                <span>🔥 {pct.yes > pct.no ? pct.yes : pct.no}% have already voted {pct.yes > pct.no ? 'YES' : 'NO'}</span>
+                                {isUrgent && <span className="modal-fomo-urgent">⏳ Less than 4 hours left!</span>}
+                            </div>
+                        )}
+
+                        {!userData && (
+                            <div className="form-group">
+                                <label>Your X (Twitter) Username</label>
+                                <input type="text" placeholder="@username" value={xUsername} onChange={e => setXUsername(e.target.value)} className="username-input"/>
+                                <small>This will be saved and cannot be changed later</small>
+                            </div>
+                        )}
+                        <div className="form-group">
+                            <label>Your Prediction</label>
+                            <div className="choice-buttons">
+                                <button className={`choice-button yes ${choice==='yes'?'selected':''}`} onClick={()=>setChoice('yes')}><IconCheck size={24}/> YES</button>
+                                <button className={`choice-button no ${choice==='no'?'selected':''}`} onClick={()=>setChoice('no')}><IconXCircle size={24}/> NO</button>
+                            </div>
+                        </div>
+                        <div className="form-group">
+                            <label>Points to Commit: <strong>{points}</strong></label>
+                            <input type="range" min="10" max="100" value={points} onChange={e=>setPoints(Number(e.target.value))} className="points-slider"/>
+                            <div className="slider-labels"><span>10</span><span>100</span></div>
+                        </div>
+                        {error && <p className="error-message">{error}</p>}
+                        <div className="warning-box"><IconLock size={18}/><p>Once locked, your choice cannot be changed.</p></div>
+                        <button className="submit-button" onClick={handleSubmit}>Lock Choice 🔒</button>
+                    </div>
+                );
+            };
+
+            // ─── LOCK SCREEN (Dopamine hit after vote) ───
+            const LockScreen = ({ data }) => {
+                const streak = getStreak(userData, predictions);
+                const tier = getTier(userData?.totalPoints || 0);
+                return (
+                    <div className="modal-overlay" style={{zIndex:2000}} onClick={()=>{ setShowLockScreen(false); setShowConfetti(false); }}>
+                        <div className="lock-screen-card" onClick={e=>e.stopPropagation()}>
+                            <div className="lock-screen-icon">🎯</div>
+                            <h2 className="lock-screen-title">Prediction Locked</h2>
+                            <p className="lock-screen-sub">Now let's see how the community plays this.</p>
+                            <div className={`lock-screen-choice ${data.choice}`}>{data.choice === 'yes' ? '✓ YES' : '✗ NO'}</div>
+                            <p className="lock-screen-points">{data.points} points committed</p>
+                            <div className="lock-screen-meta">
+                                <span className="tier-badge" style={{color: tier.color}}>{tier.emoji} {tier.label}</span>
+                                {streak >= 3 && <span className="streak-badge">🔥 {streak} streak!</span>}
+                            </div>
+                            <button className="lock-screen-close" onClick={()=>{ setShowLockScreen(false); setShowConfetti(false); }}>Continue</button>
+                        </div>
+                    </div>
+                );
+            };
+
+            // ─── SHARE MODAL ───
+            const ShareModal = ({ prediction }) => {
+                const shareUrl = `${window.location.href.split('?')[0]}?prediction=${prediction.id}`;
+                const [isGenerating, setIsGenerating] = useState(false);
+                const [generatedCard, setGeneratedCard] = useState(null);
+                const [uploadedImg, setUploadedImg] = useState(null);
+                const fileRef = useRef(null);
+
+                const userPrediction = userData?.predictions?.[prediction.id];
+                const userChoice = userPrediction?.choice;
+                const userPoints = userPrediction?.points;
+                const pct = (() => { const t=prediction.yesVotes+prediction.noVotes; return t===0?{yes:50,no:50}:{yes:Math.round(prediction.yesVotes/t*100),no:Math.round(prediction.noVotes/t*100)}; })();
+
+                const handleImageUpload = (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    
+                    // Reset generated card when new image is uploaded
+                    setGeneratedCard(null);
+                    
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        setUploadedImg(reader.result);
+                    };
+                    reader.onerror = () => {
+                        alert('Failed to load image. Please try again.');
+                    };
+                    reader.readAsDataURL(file);
+                };
+
+                // ── Card Generation ──
+                const generateCard = async () => {
+                    setIsGenerating(true);
+                    try {
+                        const canvas = document.createElement('canvas');
+                        canvas.width = 1920; canvas.height = 1080;
+                        const ctx = canvas.getContext('2d');
+
+                        // Background - Using website's original colors
+                        const bg = ctx.createLinearGradient(0,0,0,canvas.height);
+                        bg.addColorStop(0,'#FAF8F5'); 
+                        bg.addColorStop(1,'#F5F1EC');
+                        ctx.fillStyle = bg; 
+                        ctx.fillRect(0,0,canvas.width,canvas.height);
+
+                        // Add subtle texture
+                        ctx.fillStyle='rgba(139,111,142,0.02)';
+                        for(let i=0;i<2000;i++) {
+                            ctx.beginPath();
+                            ctx.arc(Math.random()*canvas.width, Math.random()*canvas.height, Math.random()*2, 0, Math.PI*2);
+                            ctx.fill();
+                        }
+
+                        // Main card container with shadow
+                        ctx.shadowColor='rgba(62,47,60,0.2)'; 
+                        ctx.shadowBlur=50; 
+                        ctx.shadowOffsetY=10;
+                        
+                        // Card background - white
+                        ctx.fillStyle='#FFFFFF';
+                        roundRect(ctx,80,80,1760,920,32);
+                        ctx.fill();
+                        
+                        ctx.shadowBlur=0; 
+                        ctx.shadowOffsetY=0;
+                        
+                        // Gradient border
+                        const borderGradient = ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+                        borderGradient.addColorStop(0,'#8B6F8E');
+                        borderGradient.addColorStop(0.5,'#9A7E9D');
+                        borderGradient.addColorStop(1,'#8B6F8E');
+                        ctx.strokeStyle = borderGradient;
+                        ctx.lineWidth = 6;
+                        roundRect(ctx,80,80,1760,920,32);
+                        ctx.stroke();
+
+                        // Top header bar
+                        const hg = ctx.createLinearGradient(80,80,80,250);
+                        hg.addColorStop(0,'#8B6F8E'); 
+                        hg.addColorStop(1,'#9A7E9D');
+                        ctx.fillStyle=hg; 
+                        roundRect(ctx,80,80,1760,170,32,true,false); 
+                        ctx.fill();
+
+                        // Header text
+                        ctx.fillStyle='#FFFFFF'; 
+                        ctx.font='bold 64px "Crimson Pro", serif';
+                        ctx.textAlign='center'; 
+                        ctx.textBaseline='middle';
+                        ctx.fillText('SEISMIC PREDICTIONS',960,165);
+
+                        // ── Left side: Avatar - BIGGER SIZE ──
+                        const avatarX = 360;
+                        const avatarY = 520;
+                        const avatarSize = 260; // Increased from 180 to 260
+                        
+                        let profileDrawn = false;
+                        if (uploadedImg) {
+                            try {
+                                const img = new Image();
+                                img.src = uploadedImg;
+                                
+                                // Wait for image to load with timeout
+                                await Promise.race([
+                                    new Promise((res, rej) => { 
+                                        img.onload = res; 
+                                        img.onerror = rej; 
+                                    }),
+                                    new Promise((_, rej) => setTimeout(() => rej(new Error('Image load timeout')), 5000))
+                                ]);
+                                
+                                // Avatar ring with gradient
+                                ctx.save();
+                                ctx.beginPath(); 
+                                ctx.arc(avatarX,avatarY,avatarSize/2+10,0,Math.PI*2);
+                                const ringGrad = ctx.createLinearGradient(avatarX-avatarSize/2-10,avatarY-avatarSize/2-10,avatarX+avatarSize/2+10,avatarY+avatarSize/2+10);
+                                ringGrad.addColorStop(0,'#8B6F8E');
+                                ringGrad.addColorStop(1,'#9A7E9D');
+                                ctx.strokeStyle=ringGrad; 
+                                ctx.lineWidth=8; 
+                                ctx.stroke();
+                                
+                                // White background circle
+                                ctx.fillStyle='#FFFFFF'; 
+                                ctx.beginPath(); 
+                                ctx.arc(avatarX,avatarY,avatarSize/2,0,Math.PI*2); 
+                                ctx.fill();
+                                
+                                // Clip and draw image
+                                ctx.beginPath(); 
+                                ctx.arc(avatarX,avatarY,avatarSize/2,0,Math.PI*2); 
+                                ctx.closePath(); 
+                                ctx.clip();
+                                ctx.drawImage(img,avatarX-avatarSize/2,avatarY-avatarSize/2,avatarSize,avatarSize);
+                                ctx.restore();
+                                
+                                profileDrawn = true;
+                            } catch(e){
+                                console.warn('Failed to load profile image:', e);
+                            }
+                        }
+                        
+                        if (!profileDrawn) {
+                            // Ring
+                            ctx.save(); 
+                            ctx.beginPath(); 
+                            ctx.arc(avatarX,avatarY,avatarSize/2+10,0,Math.PI*2);
+                            const ringGrad = ctx.createLinearGradient(avatarX-avatarSize/2-10,avatarY-avatarSize/2-10,avatarX+avatarSize/2+10,avatarY+avatarSize/2+10);
+                            ringGrad.addColorStop(0,'#8B6F8E');
+                            ringGrad.addColorStop(1,'#9A7E9D');
+                            ctx.strokeStyle=ringGrad; 
+                            ctx.lineWidth=8; 
+                            ctx.stroke(); 
+                            ctx.restore();
+                            
+                            // Gradient circle
+                            const ag = ctx.createLinearGradient(avatarX-avatarSize/2,avatarY-avatarSize/2,avatarX+avatarSize/2,avatarY+avatarSize/2);
+                            ag.addColorStop(0,'#8B6F8E'); 
+                            ag.addColorStop(1,'#C97A7A');
+                            ctx.fillStyle=ag; 
+                            ctx.beginPath(); 
+                            ctx.arc(avatarX,avatarY,avatarSize/2,0,Math.PI*2); 
+                            ctx.fill();
+                            
+                            // Initial
+                            ctx.fillStyle='#FFFFFF'; 
+                            ctx.font='bold 110px "Inter", sans-serif';
+                            ctx.textAlign='center'; 
+                            ctx.textBaseline='middle';
+                            ctx.fillText((userData?.xUsername||'S').replace(/^@/,'').charAt(0).toUpperCase(),avatarX,avatarY);
+                        }
+
+                        // Username below avatar
+                        ctx.fillStyle='#3E2F3C'; 
+                        ctx.font='bold 46px "Crimson Pro", serif';
+                        ctx.textAlign='center'; 
+                        ctx.textBaseline='top';
+                        ctx.fillText(userData?.xUsername||'Seismic Member',avatarX,avatarY+avatarSize/2+35);
+
+                        // Tier badge 
+                        const tier = getTier(userData?.totalPoints || 0);
+                        const tierBadgeY = avatarY+avatarSize/2+100;
+                        
+                        // Tier badge background
+                        ctx.fillStyle='rgba(139,111,142,0.1)';
+                        roundRect(ctx,avatarX-120,tierBadgeY,240,50,25);
+                        ctx.fill();
+                        
+                        ctx.font='600 30px "Inter", sans-serif'; 
+                        ctx.fillStyle=tier.color;
+                        ctx.fillText(`${tier.emoji} ${tier.label}`,avatarX,tierBadgeY+32);
+
+                        // Streak if applicable
+                        const streak = getStreak(userData, predictions);
+                        if (streak >= 3) {
+                            const streakY = tierBadgeY + 65;
+                            ctx.fillStyle='rgba(201,122,122,0.1)';
+                            roundRect(ctx,avatarX-90,streakY,180,45,22);
+                            ctx.fill();
+                            
+                            ctx.font='600 28px "Inter", sans-serif'; 
+                            ctx.fillStyle='#C97A7A';
+                            ctx.fillText(`🔥 ${streak} Streak`,avatarX,streakY+28);
+                        }
+
+                        // ── Right side: Prediction details ──
+                        const rightStartX = 680;
+                        const centerX = 1240;
+
+                        // "MY PREDICTION" label with background
+                        const predLabelY = 310;
+                        ctx.fillStyle='rgba(139,111,142,0.1)';
+                        roundRect(ctx,centerX-250,predLabelY,500,55,28);
+                        ctx.fill();
+                        
+                        ctx.fillStyle='#8B6F8E'; 
+                        ctx.font='700 34px "Inter", sans-serif';
+                        ctx.textAlign='center';
+                        ctx.textBaseline='middle';
+                        ctx.fillText('🎯 MY PREDICTION',centerX,predLabelY+28);
+
+                        // Question (wrapped)
+                        ctx.fillStyle='#3E2F3C'; 
+                        ctx.font='600 48px "Crimson Pro", serif';
+                        ctx.textAlign='center';
+                        const words = prediction.question.split(' ');
+                        let line='', y=410;
+                        const maxWidth = 1000;
+                        
+                        for(let n=0;n<words.length;n++){
+                            const test = line+words[n]+' ';
+                            if(ctx.measureText(test).width>maxWidth && n>0){ 
+                                ctx.fillText(line,centerX,y); 
+                                line=words[n]+' '; 
+                                y+=62; 
+                            } else line=test;
+                        }
+                        ctx.fillText(line,centerX,y);
+
+                        // Choice badge - PROPERLY CENTERED
+                        const choiceY = y+90;
+                        const choiceBadgeWidth = 450;
+                        const choiceBadgeHeight = 130;
+                        const choiceX = centerX - choiceBadgeWidth/2;
+                        
+                        const cColor = userChoice==='yes'?'#7FAF8A':'#C97A7A';
+                        const cBg = userChoice==='yes'?'rgba(127,175,138,0.2)':'rgba(201,122,122,0.2)';
+                        
+                        // Choice background
+                        ctx.fillStyle=cBg; 
+                        roundRect(ctx,choiceX,choiceY,choiceBadgeWidth,choiceBadgeHeight,20); 
+                        ctx.fill();
+                        
+                        // Border
+                        ctx.strokeStyle=cColor;
+                        ctx.lineWidth=5;
+                        roundRect(ctx,choiceX,choiceY,choiceBadgeWidth,choiceBadgeHeight,20);
+                        ctx.stroke();
+                        
+                        // Choice text - CENTERED PROPERLY
+                        ctx.fillStyle=cColor; 
+                        ctx.font='bold 70px "Inter", sans-serif';
+                        ctx.textAlign='center';
+                        ctx.textBaseline='middle';
+                        ctx.fillText(userChoice==='yes'?'✓ YES':'✗ NO',centerX,choiceY+choiceBadgeHeight/2);
+
+                        // Points committed
+                        const ptsY = choiceY+choiceBadgeHeight+45;
+                        ctx.fillStyle='rgba(139,111,142,0.08)';
+                        roundRect(ctx,centerX-240,ptsY,480,65,32);
+                        ctx.fill();
+                        
+                        ctx.fillStyle='#8B6F8E'; 
+                        ctx.font='600 38px "Inter", sans-serif';
+                        ctx.textAlign='center';
+                        ctx.textBaseline='middle';
+                        ctx.fillText(`${userPoints} Points Committed`,centerX,ptsY+33);
+
+                        canvas.toBlob(blob => { setGeneratedCard(URL.createObjectURL(blob)); setIsGenerating(false); },'image/png',1.0);
+                    } catch(err) { console.error(err); setIsGenerating(false); alert('Card generation failed.'); }
+                };
+
+                function roundRect(ctx,x,y,w,h,r,fTop=true,fBot=true){
+                    ctx.beginPath(); ctx.moveTo(x+r,y);
+                    if(fTop){ ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r); } else ctx.lineTo(x+w,y);
+                    ctx.lineTo(x+w,y+h-r);
+                    if(fBot){ ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h); ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r); } else ctx.lineTo(x,y+h);
+                    ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath();
+                }
+
+                const downloadCard = () => { if(!generatedCard) return; const a=document.createElement('a'); a.download=`seismic-prediction-${userData?.xUsername||'card'}.png`; a.href=generatedCard; a.click(); };
+
+                const shareOnX = () => {
+                    if (!generatedCard) { alert('Please generate the card first!'); return; }
+                    downloadCard();
+                    const text = encodeURIComponent(FIXED_SHARE_TEXT + `\n\n${shareUrl}`);
+                    window.open(`https://twitter.com/intent/tweet?text=${text}`,'_blank');
+                    setTimeout(()=>alert('📸 Card downloaded!\n\n1. Upload the card image to your tweet\n2. Tag 2 friends and challenge them!\n3. Click Tweet!'),500);
+                };
+
+                return (
+                    <div className="modal-content share-modal">
+                        <div className="modal-header"><h2>Share Your Prediction</h2><button className="close-button" onClick={closeModal}><IconX size={24}/></button></div>
+                        <p className="prediction-question-modal">{prediction.question}</p>
+
+                        {userChoice && (
+                            <div className="your-choice-banner">
+                                <span className="choice-label">Your Choice:</span>
+                                <span className={`choice-value ${userChoice}`}>{userChoice==='yes'?'✓ YES':'✗ NO'}</span>
+                                <span className="points-value">{userPoints} pts</span>
+                            </div>
+                        )}
+
+                        <div className="share-stats">
+                            <div className="share-stat"><span className="share-stat-label">Community Vote</span><div className="share-stat-values"><span className="yes-vote">YES {pct.yes}%</span><span className="no-vote">NO {pct.no}%</span></div></div>
+                            <div className="share-stat"><span className="share-stat-label">Participants</span><span className="share-stat-number">{prediction.yesVotes+prediction.noVotes}</span></div>
+                        </div>
+
+                        {/* Upload profile pic */}
+                        <div className="upload-section">
+                            <label className="upload-label">
+                                <div className="upload-box" onClick={()=>fileRef.current?.click()}>
+                                    {uploadedImg ? <img src={uploadedImg} alt="preview" className="upload-preview-img"/> : <><IconUpload size={28}/><span>Upload your X profile picture</span><span className="upload-sub">PNG, JPG — this will appear on your card</span></>}
+                                </div>
+                                <input ref={fileRef} type="file" accept="image/*" onChange={handleImageUpload} style={{display:'none'}}/>
+                            </label>
+                            {uploadedImg && <button className="remove-upload" onClick={()=>{ setUploadedImg(null); setGeneratedCard(null); }}>✕ Remove</button>}
+                        </div>
+
+                        {!generatedCard ? (
+                            <button className="generate-card-button" onClick={generateCard} disabled={isGenerating || !userChoice}>
+                                {isGenerating ? '⏳ Generating...' : '🎨 Generate Share Card'}
+                            </button>
+                        ) : (
+                            <div className="card-preview-section">
+                                <div className="card-preview"><img src={generatedCard} alt="Card"/></div>
+                                <div className="card-actions">
+                                    <button className="download-card-button" onClick={downloadCard}>⬇️ Download</button>
+                                    <button className="share-btn twitter" onClick={shareOnX}>
+                                        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                                        Share on X
+                                    </button>
+                                </div>
+                                <button className="regen-btn" onClick={()=>{ setGeneratedCard(null); }}>↻ Regenerate</button>
+                            </div>
+                        )}
+
+                        {!userChoice && <div className="share-note"><p>⚠️ You need to make a prediction first before sharing!</p></div>}
+
+                        {/* Tag friends hook */}
+                        <div className="tag-friends-box">
+                            <p>👥 <strong>Tag 2 friends</strong> and challenge them to beat your call!</p>
+                        </div>
+                    </div>
+                );
+            };
+
+            // ─── ADMIN LOGIN ───
+            const AdminLoginView = () => {
+                const [un,setUn]=useState('');const [pw,setPw]=useState('');const [err,setErr]=useState('');
+                const login = () => { if(un===ADMIN_CREDENTIALS.username && pw===ADMIN_CREDENTIALS.passwordHash){ save(STORAGE_KEYS.ADMIN_SESSION,{isLoggedIn:true,expiry:Date.now()+86400000}); setIsAdmin(true); setView('admin'); } else setErr('Invalid credentials'); };
+                return (
+                    <div className="admin-login-view"><div className="admin-login-card">
+                        <h1>Admin Access</h1>
+                        <div className="form-group"><label>Username</label><input type="text" value={un} onChange={e=>setUn(e.target.value)} className="admin-input"/></div>
+                        <div className="form-group"><label>Password</label><input type="password" value={pw} onChange={e=>setPw(e.target.value)} onKeyPress={e=>e.key==='Enter'&&login()} className="admin-input"/></div>
+                        {err && <p className="error-message">{err}</p>}
+                        <button className="admin-login-button" onClick={login}>Login</button>
+                        <button className="back-button" onClick={()=>setView('home')}>Back to Home</button>
+                    </div></div>
+                );
+            };
+
+            // ─── ADMIN VIEW ───
+            const AdminView = () => {
+                const [showCreate,setShowCreate]=useState(false);
+                const [form,setForm]=useState({question:'',startDate:'',endDate:'',isFlash:false});
+                const create = () => {
+                    if(!form.question||!form.startDate||!form.endDate){alert('Fill all fields');return;}
+                    setPredictions([...predictions,{ id:Date.now().toString(), question:form.question, startDate:form.startDate, endDate:form.endDate, yesVotes:0, noVotes:0, resolved:false, result:null, participants:[], createdAt:Date.now(), isFlash:form.isFlash }]);
+                    setForm({question:'',startDate:'',endDate:'',isFlash:false}); setShowCreate(false);
+                };
+                const del = id => { if(confirm('Delete?')) setPredictions(predictions.filter(p=>p.id!==id)); };
+                const resolve = (id,result) => {
+                    if(!confirm(`Resolve as ${result.toUpperCase()}?`)) return;
+                    setPredictions(predictions.map(p=>p.id===id?{...p,resolved:true,result}:p));
+                    if(userData?.predictions?.[id]){
+                        const uc=userData.predictions[id].choice, up=userData.predictions[id].points;
+                        if(uc===result) setUserData({...userData, totalPoints:userData.totalPoints+up*2, wins:userData.wins+1});
+                    }
+                };
+                const lb = getLifetimeLeaderboard();
+                const wlb = getWeeklyLeaderboard();
+                const logout = ()=>{ save(STORAGE_KEYS.ADMIN_SESSION,{isLoggedIn:false}); setIsAdmin(false); setView('home'); };
+
+                return (
+                    <div className="admin-view">
+                        <div className="admin-header"><h1>Admin Panel</h1><button className="logout-button" onClick={logout}>Logout</button></div>
+
+                        {/* Create prediction */}
+                        <div className="admin-section">
+                            <div className="section-header"><h2>Manage Predictions</h2><button className="create-button" onClick={()=>setShowCreate(!showCreate)}>{showCreate?'Cancel':'+ Create Prediction'}</button></div>
+                            {showCreate && (
+                                <div className="create-form">
+                                    <div className="form-group">
+                                        <label>Question <span className="admin-hint">(Short, bold, controversial = more votes 🔥)</span></label>
+                                        <input type="text" value={form.question} onChange={e=>setForm({...form,question:e.target.value})} placeholder="Will Seismic ship testnet before March ends?" className="admin-input"/>
+                                    </div>
+                                    <div className="form-row">
+                                        <div className="form-group"><label>Start</label><input type="datetime-local" value={form.startDate} onChange={e=>setForm({...form,startDate:e.target.value})} className="admin-input"/></div>
+                                        <div className="form-group"><label>End</label><input type="datetime-local" value={form.endDate} onChange={e=>setForm({...form,endDate:e.target.value})} className="admin-input"/></div>
+                                    </div>
+                                    <div className="form-group flash-toggle">
+                                        <label><input type="checkbox" checked={form.isFlash} onChange={e=>setForm({...form,isFlash:e.target.checked})}/> ⚡ Flash Prediction (1-hour surprise, higher excitement)</label>
+                                    </div>
+                                    <button className="submit-button" onClick={create}>Create Prediction</button>
+                                </div>
+                            )}
+                            <div className="admin-predictions-list">
+                                {predictions.map(p=>(
+                                    <div key={p.id} className="admin-prediction-card">
+                                        <div className="admin-pred-header"><h3>{p.question}{p.isFlash && <span style={{color:'#D4A017',marginLeft:'0.5rem'}}>⚡ Flash</span>}</h3><span className={`status-badge ${p.resolved?'resolved':'active'}`}>{p.resolved?`Resolved: ${p.result.toUpperCase()}`:'Active'}</span></div>
+                                        <div className="admin-pred-stats"><span>YES: {p.yesVotes}</span><span>NO: {p.noVotes}</span><span>Participants: {(p.participants||[]).length}</span></div>
+                                        <div className="admin-pred-actions">
+                                            {!p.resolved && <><button className="resolve-button yes" onClick={()=>resolve(p.id,'yes')}>Resolve YES</button><button className="resolve-button no" onClick={()=>resolve(p.id,'no')}>Resolve NO</button></>}
+                                            <button className="delete-button" onClick={()=>del(p.id)}>Delete</button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Leaderboard with tabs */}
+                        <div className="admin-section">
+                            <div className="lb-header">
+                                <h2>Leaderboard</h2>
+                                <div className="lb-tabs">
+                                    <button className={`lb-tab ${leaderboardTab==='weekly'?'active':''}`} onClick={()=>setLeaderboardTab('weekly')}>🏆 This Week</button>
+                                    <button className={`lb-tab ${leaderboardTab==='lifetime'?'active':''}`} onClick={()=>setLeaderboardTab('lifetime')}>🥇 Lifetime</button>
+                                </div>
+                            </div>
+                            {(leaderboardTab==='lifetime'?lb:wlb).length===0 ? <p className="empty-state">No participants yet</p> : (
+                                <div className="leaderboard-table">
+                                    <div className="table-header"><span>Rank</span><span>Username</span><span>Preds</span><span>Win %</span><span>Points</span></div>
+                                    {(leaderboardTab==='lifetime'?lb:wlb).map((u,i)=>{
+                                        const tier = getTier(u.totalPoints);
+                                        return (
+                                            <div key={u.username} className={`table-row ${i<3?'top-row':''}`}>
+                                                <span className="rank">{i===0?'🥇':i===1?'🥈':i===2?'🥉':`#${i+1}`}</span>
+                                                <span className="username">@{u.username} <span className="tier-inline" style={{color:tier.color}}>{tier.emoji}</span></span>
+                                                <span>{u.totalPredictions}</span>
+                                                <span>{u.totalPredictions>0?Math.round(u.wins/u.totalPredictions*100):0}%</span>
+                                                <span className="points">{u.totalPoints}</span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                );
+            };
+
+            // ─── RENDER ───
+            return (
+                <div className="app">
+                    <Confetti active={showConfetti} onDone={()=>setShowConfetti(false)}/>
+
+                    <nav className="navbar">
+                        <div className="nav-content">
+                            <div className="logo" onClick={()=>setView('home')}><div className="logo-mark"></div><span>Seismic Predictions</span></div>
+                            <div className="nav-links">
+                                <button className={`nav-link ${view==='home'?'active':''}`} onClick={()=>setView('home')}>Home</button>
+                                <button className={`nav-link ${view==='predictions'?'active':''}`} onClick={()=>setView('predictions')}>Predictions</button>
+                                {isAdmin ? <button className={`nav-link admin ${view==='admin'?'active':''}`} onClick={()=>setView('admin')}>Admin</button> : <button className="nav-link subtle" onClick={()=>setView('adminLogin')}>•</button>}
+                            </div>
+                        </div>
+                    </nav>
+
+                    <main className="main-content">
+                        {view==='home' && <HomeView/>}
+                        {view==='predictions' && <PredictionsListView/>}
+                        {view==='adminLogin' && <AdminLoginView/>}
+                        {view==='admin' && isAdmin && <AdminView/>}
+                    </main>
+
+                    {showModal && (
+                        <div className="modal-overlay" onClick={closeModal}>
+                            <div onClick={e=>e.stopPropagation()}>
+                                {modalType==='join' && <JoinModal prediction={selectedPrediction}/>}
+                                {modalType==='share' && <ShareModal prediction={selectedPrediction}/>}
+                            </div>
+                        </div>
+                    )}
+
+                    {showLockScreen && (
+                        <>
+                            <Confetti active={true} onDone={()=>setShowConfetti(false)}/>
+                            <LockScreen data={lockScreenData}/>
+                        </>
+                    )}
+                </div>
+            );
+        }
+
+        ReactDOM.createRoot(document.getElementById('root')).render(<SeismicPredictionGame/>);
+    </script>
+
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { font-family:'Inter',sans-serif; background:linear-gradient(135deg,#FAF8F5 0%,#F5F1EC 100%); color:#3E2F3C; min-height:100vh; }
+        #root, .app { min-height:100vh; }
+
+        /* NAVBAR */
+        .navbar { background:rgba(250,248,245,0.95); backdrop-filter:blur(10px); border-bottom:1px solid rgba(139,111,142,0.1); position:sticky; top:0; z-index:100; }
+        .nav-content { max-width:1200px; margin:0 auto; padding:1.5rem 2rem; display:flex; justify-content:space-between; align-items:center; }
+        .logo { display:flex; align-items:center; gap:0.75rem; cursor:pointer; font-family:'Crimson Pro',serif; font-weight:700; font-size:1.25rem; color:#3E2F3C; }
+        .logo-mark { width:32px; height:32px; background:linear-gradient(135deg,#8B6F8E,#C97A7A); border-radius:8px; position:relative; }
+        .logo-mark::after { content:''; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:16px; height:16px; background:#FAF8F5; border-radius:4px; }
+        .nav-links { display:flex; gap:2rem; align-items:center; }
+        .nav-link { background:none; border:none; color:#6B646A; font-size:1rem; font-weight:500; cursor:pointer; transition:color 0.3s; padding:0.5rem 0; position:relative; }
+        .nav-link:hover { color:#3E2F3C; }
+        .nav-link.active { color:#8B6F8E; }
+        .nav-link.active::after { content:''; position:absolute; bottom:0; left:0; right:0; height:2px; background:#8B6F8E; }
+        .nav-link.admin { color:#8B6F8E; }
+        .nav-link.subtle { color:#E5DFE3; font-size:1.5rem; padding:0; }
+
+        /* HOME */
+        .home-view { max-width:1200px; margin:0 auto; padding:4rem 2rem; }
+        .hero { text-align:center; padding:6rem 2rem 4rem; position:relative; }
+        .hero-ornament { position:absolute; top:-2rem; left:50%; transform:translateX(-50%); width:100px; height:100px; background:radial-gradient(circle,rgba(139,111,142,0.1) 0%,transparent 70%); border-radius:50%; }
+        .hero-title { font-family:'Crimson Pro',serif; font-size:3.5rem; font-weight:700; line-height:1.2; margin-bottom:1.5rem; }
+        .hero-subtitle { font-size:1.25rem; color:#6B646A; margin-bottom:2.5rem; }
+        .cta-button { background:linear-gradient(135deg,#8B6F8E,#9A7E9D); color:#fff; border:none; padding:1rem 3rem; font-size:1.125rem; font-weight:600; border-radius:12px; cursor:pointer; transition:all 0.3s; box-shadow:0 4px 20px rgba(139,111,142,0.25); }
+        .cta-button:hover { transform:translateY(-2px); box-shadow:0 6px 30px rgba(139,111,142,0.35); }
+        .features { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:2rem; margin-top:4rem; }
+        .feature-card { background:#fff; padding:2.5rem; border-radius:16px; box-shadow:0 2px 20px rgba(62,47,60,0.08); text-align:center; transition:all 0.3s; }
+        .feature-card:hover { transform:translateY(-4px); box-shadow:0 8px 30px rgba(62,47,60,0.12); }
+        .feature-icon { width:60px; height:60px; background:linear-gradient(135deg,rgba(139,111,142,0.1),rgba(127,175,138,0.1)); border-radius:12px; display:flex; align-items:center; justify-content:center; margin:0 auto 1.5rem; color:#8B6F8E; }
+        .feature-card h3 { font-family:'Crimson Pro',serif; font-size:1.5rem; margin-bottom:0.75rem; }
+        .feature-card p { color:#6B646A; line-height:1.6; }
+        .footer { text-align:center; margin-top:6rem; padding:2rem; color:#6B646A; font-size:0.9rem; line-height:1.8; }
+
+        /* PREDICTIONS */
+        .predictions-view { max-width:1200px; margin:0 auto; padding:3rem 2rem; }
+        .predictions-header { text-align:center; margin-bottom:3rem; }
+        .predictions-header h1 { font-family:'Crimson Pro',serif; font-size:2.5rem; margin-bottom:0.75rem; }
+        .predictions-header p { color:#6B646A; font-size:1.125rem; }
+        .predictions-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(350px,1fr)); gap:2rem; }
+
+        .prediction-card { background:#fff; border-radius:16px; padding:2rem; box-shadow:0 2px 20px rgba(62,47,60,0.08); transition:all 0.3s; position:relative; overflow:hidden; }
+        .prediction-card:hover { transform:translateY(-4px); box-shadow:0 8px 30px rgba(62,47,60,0.12); }
+        .prediction-card.urgent { border:2px solid rgba(201,122,122,0.4); animation:urgentPulse 2s infinite; }
+        @keyframes urgentPulse { 0%,100%{ box-shadow:0 2px 20px rgba(62,47,60,0.08); } 50%{ box-shadow:0 4px 24px rgba(201,122,122,0.25); } }
+        .prediction-card.flash-card { border-top:3px solid #D4A017; }
+        .flash-badge { position:absolute; top:0; right:0; background:linear-gradient(135deg,#D4A017,#E8B830); color:#fff; font-size:0.7rem; font-weight:700; padding:0.35rem 0.75rem; display:flex; align-items:center; gap:0.3rem; border-radius:0 16px 0 10px; }
+
+        .prediction-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; }
+        .status-badge { padding:0.375rem 0.875rem; border-radius:8px; font-size:0.75rem; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; }
+        .status-badge.upcoming { background:rgba(139,111,142,0.1); color:#8B6F8E; }
+        .status-badge.live { background:rgba(127,175,138,0.15); color:#5C9A6B; }
+        .status-badge.closed { background:rgba(201,122,122,0.15); color:#A85E5E; }
+        .status-badge.resolved { background:rgba(62,47,60,0.1); color:#3E2F3C; }
+        .status-badge.active { background:rgba(127,175,138,0.15); color:#5C9A6B; }
+        .voted-badge { display:flex; align-items:center; gap:0.375rem; padding:0.375rem 0.875rem; background:rgba(139,111,142,0.1); color:#8B6F8E; border-radius:8px; font-size:0.75rem; font-weight:600; }
+        .prediction-question { font-family:'Crimson Pro',serif; font-size:1.25rem; font-weight:600; margin-bottom:1rem; line-height:1.4; }
+
+        /* FOMO nudges */
+        .fomo-nudges { display:flex; flex-direction:column; gap:0.3rem; margin-bottom:1rem; padding:0.6rem 0.75rem; background:rgba(139,111,142,0.06); border-radius:8px; }
+        .fomo-item { font-size:0.8rem; color:#6B646A; font-weight:500; }
+        .fomo-item.fomo-urgent { color:#C97A7A; font-weight:600; }
+
+        .prediction-stats { display:flex; gap:1.5rem; margin-bottom:1rem; font-size:0.875rem; color:#6B646A; }
+        .time-remaining, .vote-count { display:flex; align-items:center; gap:0.5rem; }
+        .time-remaining.urgent-time { color:#C97A7A; font-weight:600; }
+
+        .progress-container { margin-bottom:1rem; }
+        .progress-labels { display:flex; justify-content:space-between; margin-bottom:0.5rem; font-size:0.875rem; font-weight:600; }
+        .yes-label { color:#7FAF8A; } .no-label { color:#C97A7A; }
+        .progress-bar { height:8px; background:rgba(201,122,122,0.2); border-radius:8px; overflow:hidden; }
+        .progress-yes { height:100%; background:linear-gradient(90deg,#7FAF8A,#8FC099); transition:width 0.5s ease; }
+
+        .result-banner { display:flex; align-items:center; justify-content:center; gap:0.5rem; padding:0.75rem; border-radius:10px; font-weight:600; margin-bottom:1rem; }
+        .result-banner.yes { background:rgba(127,175,138,0.15); color:#5C9A6B; }
+        .result-banner.no { background:rgba(201,122,122,0.15); color:#A85E5E; }
+
+        .prediction-actions { display:flex; gap:0.75rem; }
+        .join-button { flex:1; background:linear-gradient(135deg,#8B6F8E,#9A7E9D); color:#fff; border:none; padding:0.875rem; border-radius:10px; font-weight:600; cursor:pointer; transition:all 0.3s; }
+        .join-button:hover { transform:translateY(-2px); box-shadow:0 4px 15px rgba(139,111,142,0.3); }
+        .join-button.urgent-join { background:linear-gradient(135deg,#C97A7A,#D48E8E); animation:joinPulse 1.5s infinite; }
+        @keyframes joinPulse { 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.03); } }
+        .locked-button, .disabled-button { flex:1; display:flex; align-items:center; justify-content:center; gap:0.5rem; background:rgba(107,100,106,0.1); color:#6B646A; border:none; padding:0.875rem; border-radius:10px; font-weight:600; cursor:not-allowed; }
+        .share-button { background:#fff; border:2px solid #E5DFE3; color:#8B6F8E; padding:0.875rem; border-radius:10px; cursor:pointer; transition:all 0.3s; }
+        .share-button:hover { border-color:#8B6F8E; background:rgba(139,111,142,0.05); }
+        .share-button.share-highlight { border-color:#8B6F8E; background:rgba(139,111,142,0.08); box-shadow:0 2px 10px rgba(139,111,142,0.2); }
+
+        .empty-state { text-align:center; padding:4rem 2rem; color:#6B646A; }
+        .empty-state p { font-size:1.25rem; margin-bottom:0.5rem; }
+        .empty-subtitle { font-size:1rem !important; opacity:0.7; }
+
+        /* MODAL */
+        .modal-overlay { position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(62,47,60,0.5); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; z-index:1000; padding:2rem; }
+        .modal-content { background:#fff; border-radius:20px; padding:2.5rem; max-width:500px; width:100%; box-shadow:0 20px 60px rgba(62,47,60,0.3); max-height:90vh; overflow-y:auto; }
+        .modal-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem; }
+        .modal-header h2 { font-family:'Crimson Pro',serif; font-size:1.75rem; }
+        .close-button { background:none; border:none; color:#6B646A; cursor:pointer; padding:0.5rem; transition:color 0.3s; }
+        .close-button:hover { color:#3E2F3C; }
+        .prediction-question-modal { font-family:'Crimson Pro',serif; font-size:1.125rem; margin-bottom:1.5rem; padding:1rem; background:rgba(139,111,142,0.05); border-radius:10px; }
+
+        /* FOMO in modal */
+        .modal-fomo { background:rgba(201,122,122,0.07); border:1px solid rgba(201,122,122,0.2); border-radius:8px; padding:0.6rem 0.9rem; margin-bottom:1.2rem; display:flex; flex-direction:column; gap:0.2rem; }
+        .modal-fomo span { font-size:0.82rem; color:#6B646A; font-weight:500; }
+        .modal-fomo-urgent { color:#C97A7A !important; font-weight:600 !important; }
+
+        .form-group { margin-bottom:1.5rem; }
+        .form-group label { display:block; font-weight:600; margin-bottom:0.5rem; }
+        .form-group small { display:block; color:#6B646A; font-size:0.875rem; margin-top:0.375rem; }
+        .username-input, .admin-input { width:100%; padding:0.875rem; border:2px solid #E5DFE3; border-radius:10px; font-size:1rem; transition:all 0.3s; }
+        .username-input:focus, .admin-input:focus { outline:none; border-color:#8B6F8E; }
+
+        .choice-buttons { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+        .choice-button { display:flex; flex-direction:column; align-items:center; gap:0.5rem; padding:1.5rem; border:2px solid #E5DFE3; border-radius:12px; background:#fff; cursor:pointer; transition:all 0.3s; font-weight:600; font-size:1rem; }
+        .choice-button:hover { border-color:#8B6F8E; }
+        .choice-button.yes.selected { background:rgba(127,175,138,0.1); border-color:#7FAF8A; color:#5C9A6B; }
+        .choice-button.no.selected { background:rgba(201,122,122,0.1); border-color:#C97A7A; color:#A85E5E; }
+
+        .points-slider { width:100%; height:6px; border-radius:3px; background:#E5DFE3; outline:none; -webkit-appearance:none; }
+        .points-slider::-webkit-slider-thumb { -webkit-appearance:none; width:20px; height:20px; border-radius:50%; background:#8B6F8E; cursor:pointer; }
+        .points-slider::-moz-range-thumb { width:20px; height:20px; border-radius:50%; background:#8B6F8E; cursor:pointer; border:none; }
+        .slider-labels { display:flex; justify-content:space-between; margin-top:0.5rem; font-size:0.875rem; color:#6B646A; }
+
+        .warning-box { display:flex; align-items:center; gap:0.75rem; padding:1rem; background:rgba(139,111,142,0.1); border-radius:10px; color:#8B6F8E; margin-bottom:1.5rem; }
+        .warning-box p { margin:0; font-size:0.875rem; }
+
+        .submit-button { width:100%; background:linear-gradient(135deg,#8B6F8E,#9A7E9D); color:#fff; border:none; padding:1rem; border-radius:12px; font-weight:600; font-size:1.125rem; cursor:pointer; transition:all 0.3s; }
+        .submit-button:hover { transform:translateY(-2px); box-shadow:0 4px 20px rgba(139,111,142,0.3); }
+        .error-message { color:#C97A7A; font-size:0.875rem; margin-bottom:1rem; }
+
+        /* LOCK SCREEN (dopamine) */
+        .lock-screen-card { background:#fff; border-radius:24px; padding:3rem 2.5rem; text-align:center; max-width:420px; width:90%; box-shadow:0 24px 60px rgba(62,47,60,0.3); animation:lockPop 0.4s cubic-bezier(0.175,0.885,0.32,1.275); }
+        @keyframes lockPop { 0%{ transform:scale(0.7); opacity:0; } 100%{ transform:scale(1); opacity:1; } }
+        .lock-screen-icon { font-size:3.5rem; margin-bottom:0.5rem; animation:iconBounce 0.6s 0.2s ease both; }
+        @keyframes iconBounce { 0%{ transform:scale(0); } 60%{ transform:scale(1.2); } 100%{ transform:scale(1); } }
+        .lock-screen-title { font-family:'Crimson Pro',serif; font-size:2rem; margin-bottom:0.5rem; color:#3E2F3C; }
+        .lock-screen-sub { color:#6B646A; margin-bottom:1.5rem; font-size:0.95rem; }
+        .lock-screen-choice { display:inline-block; padding:0.7rem 2rem; border-radius:12px; font-size:1.6rem; font-weight:700; margin-bottom:0.75rem; }
+        .lock-screen-choice.yes { background:rgba(127,175,138,0.15); color:#5C9A6B; }
+        .lock-screen-choice.no { background:rgba(201,122,122,0.15); color:#A85E5E; }
+        .lock-screen-points { color:#6B646A; margin-bottom:1rem; font-size:0.9rem; }
+        .lock-screen-meta { display:flex; justify-content:center; gap:1rem; margin-bottom:1.5rem; flex-wrap:wrap; }
+        .tier-badge { font-size:0.85rem; font-weight:600; padding:0.3rem 0.7rem; background:rgba(139,111,142,0.08); border-radius:6px; }
+        .streak-badge { font-size:0.85rem; font-weight:600; padding:0.3rem 0.7rem; background:rgba(201,122,122,0.1); color:#C97A7A; border-radius:6px; }
+        .lock-screen-close { background:linear-gradient(135deg,#8B6F8E,#9A7E9D); color:#fff; border:none; padding:0.85rem 2.5rem; border-radius:12px; font-weight:600; font-size:1rem; cursor:pointer; transition:all 0.3s; }
+        .lock-screen-close:hover { transform:translateY(-2px); box-shadow:0 4px 16px rgba(139,111,142,0.3); }
+
+        /* SHARE MODAL extras */
+        .your-choice-banner { display:flex; align-items:center; justify-content:center; gap:1rem; padding:1rem; background:rgba(139,111,142,0.1); border-radius:12px; margin-bottom:1.5rem; flex-wrap:wrap; }
+        .choice-label { font-size:0.875rem; color:#6B646A; font-weight:600; }
+        .choice-value { font-size:1.25rem; font-weight:700; padding:0.5rem 1rem; border-radius:8px; }
+        .choice-value.yes { background:rgba(127,175,138,0.2); color:#5C9A6B; }
+        .choice-value.no { background:rgba(201,122,122,0.2); color:#A85E5E; }
+        .points-value { font-size:0.875rem; color:#8B6F8E; font-weight:600; }
+
+        .share-stats { display:flex; gap:1rem; margin-bottom:1.5rem; padding:1rem; background:rgba(139,111,142,0.05); border-radius:12px; }
+        .share-stat { flex:1; text-align:center; }
+        .share-stat-label { display:block; font-size:0.75rem; color:#6B646A; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:0.5rem; }
+        .share-stat-values { display:flex; justify-content:center; gap:1rem; font-weight:600; }
+        .yes-vote { color:#7FAF8A; } .no-vote { color:#C97A7A; }
+        .share-stat-number { font-size:1.5rem; font-weight:700; color:#8B6F8E; }
+
+        /* Upload section */
+        .upload-section { margin-bottom:1.5rem; }
+        .upload-box { border:2px dashed #E5DFE3; border-radius:12px; padding:1.2rem; text-align:center; cursor:pointer; transition:all 0.3s; display:flex; flex-direction:column; align-items:center; gap:0.4rem; color:#6B646A; }
+        .upload-box:hover { border-color:#8B6F8E; background:rgba(139,111,142,0.04); }
+        .upload-box span { font-size:0.88rem; font-weight:500; }
+        .upload-sub { font-size:0.75rem !important; color:#9A9098; font-weight:400 !important; }
+        .upload-preview-img { width:100%; max-height:140px; object-fit:cover; border-radius:8px; }
+        .remove-upload { background:none; border:none; color:#C97A7A; font-size:0.82rem; cursor:pointer; margin-top:0.4rem; padding:0; }
+        .remove-upload:hover { text-decoration:underline; }
+
+        .generate-card-button { width:100%; background:linear-gradient(135deg,#8B6F8E,#9A7E9D); color:#fff; border:none; padding:1.25rem; border-radius:12px; font-weight:600; font-size:1.125rem; cursor:pointer; transition:all 0.3s; margin-bottom:1rem; }
+        .generate-card-button:hover:not(:disabled) { transform:translateY(-2px); box-shadow:0 6px 25px rgba(139,111,142,0.35); }
+        .generate-card-button:disabled { opacity:0.6; cursor:not-allowed; }
+
+        .card-preview-section { margin-bottom:1rem; }
+        .card-preview { background:rgba(139,111,142,0.05); border-radius:12px; padding:1rem; margin-bottom:1rem; }
+        .card-preview img { width:100%; height:auto; border-radius:8px; box-shadow:0 4px 20px rgba(62,47,60,0.15); }
+        .card-actions { display:grid; grid-template-columns:1fr 1fr; gap:0.75rem; }
+        .download-card-button { background:#fff; color:#8B6F8E; border:2px solid #8B6F8E; padding:0.875rem 1rem; border-radius:10px; font-weight:600; cursor:pointer; transition:all 0.3s; }
+        .download-card-button:hover { background:#8B6F8E; color:#fff; transform:translateY(-2px); }
+        .share-btn { display:flex; align-items:center; justify-content:center; gap:0.5rem; padding:0.875rem 1rem; border:none; border-radius:10px; font-weight:600; cursor:pointer; transition:all 0.3s; color:#fff; }
+        .share-btn.twitter { background:#000; }
+        .share-btn.twitter:hover { background:#1a1a1a; transform:translateY(-2px); }
+        .regen-btn { width:100%; margin-top:0.75rem; background:none; border:1px solid #E5DFE3; color:#6B646A; padding:0.5rem; border-radius:8px; font-size:0.85rem; cursor:pointer; transition:all 0.3s; }
+        .regen-btn:hover { border-color:#8B6F8E; color:#8B6F8E; }
+
+        .share-note { padding:1rem; background:rgba(201,122,122,0.1); border-radius:10px; margin-bottom:1rem; text-align:center; }
+        .share-note p { color:#A85E5E; margin:0; font-weight:500; }
+
+        /* Tag friends hook */
+        .tag-friends-box { margin-top:1rem; padding:0.9rem 1rem; background:linear-gradient(135deg,rgba(127,175,138,0.1),rgba(139,111,142,0.08)); border-radius:10px; text-align:center; }
+        .tag-friends-box p { font-size:0.88rem; color:#3E2F3C; margin:0; }
+
+        /* ADMIN */
+        .admin-login-view { max-width:500px; margin:4rem auto; padding:2rem; }
+        .admin-login-card { background:#fff; border-radius:20px; padding:3rem; box-shadow:0 8px 40px rgba(62,47,60,0.12); }
+        .admin-login-card h1 { font-family:'Crimson Pro',serif; font-size:2rem; text-align:center; margin-bottom:2rem; }
+        .admin-login-button { width:100%; background:linear-gradient(135deg,#8B6F8E,#9A7E9D); color:#fff; border:none; padding:1rem; border-radius:12px; font-weight:600; font-size:1.125rem; cursor:pointer; transition:all 0.3s; margin-bottom:1rem; }
+        .admin-login-button:hover { transform:translateY(-2px); box-shadow:0 4px 20px rgba(139,111,142,0.3); }
+        .back-button { width:100%; background:#fff; color:#6B646A; border:2px solid #E5DFE3; padding:1rem; border-radius:12px; font-weight:600; cursor:pointer; transition:all 0.3s; }
+        .back-button:hover { border-color:#8B6F8E; color:#8B6F8E; }
+
+        .admin-view { max-width:1200px; margin:0 auto; padding:3rem 2rem; }
+        .admin-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:3rem; }
+        .admin-header h1 { font-family:'Crimson Pro',serif; font-size:2.5rem; }
+        .logout-button { background:#fff; color:#C97A7A; border:2px solid #C97A7A; padding:0.75rem 1.5rem; border-radius:10px; font-weight:600; cursor:pointer; transition:all 0.3s; }
+        .logout-button:hover { background:#C97A7A; color:#fff; }
+        .admin-section { background:#fff; border-radius:16px; padding:2.5rem; margin-bottom:2rem; box-shadow:0 2px 20px rgba(62,47,60,0.08); }
+        .section-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem; }
+        .section-header h2 { font-family:'Crimson Pro',serif; font-size:1.75rem; }
+        .create-button { background:linear-gradient(135deg,#8B6F8E,#9A7E9D); color:#fff; border:none; padding:0.75rem 1.5rem; border-radius:10px; font-weight:600; cursor:pointer; transition:all 0.3s; }
+        .create-button:hover { transform:translateY(-2px); box-shadow:0 4px 15px rgba(139,111,142,0.3); }
+        .create-form { background:rgba(139,111,142,0.05); padding:2rem; border-radius:12px; margin-bottom:2rem; }
+        .form-row { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+        .admin-hint { font-weight:400; color:#9A9098; font-size:0.82rem; }
+        .flash-toggle { margin-bottom:0.5rem; }
+        .flash-toggle label { display:flex; align-items:center; gap:0.5rem; font-weight:500; cursor:pointer; }
+        .flash-toggle input { width:16px; height:16px; accent-color:#D4A017; }
+
+        .admin-predictions-list { display:flex; flex-direction:column; gap:1.5rem; }
+        .admin-prediction-card { background:rgba(250,248,245,0.5); border:2px solid #E5DFE3; border-radius:12px; padding:1.5rem; }
+        .admin-pred-header { display:flex; justify-content:space-between; align-items:start; margin-bottom:1rem; }
+        .admin-pred-header h3 { font-family:'Crimson Pro',serif; font-size:1.125rem; flex:1; margin-right:1rem; }
+        .admin-pred-stats { display:flex; gap:2rem; margin-bottom:1rem; font-size:0.875rem; color:#6B646A; }
+        .admin-pred-actions { display:flex; gap:0.75rem; flex-wrap:wrap; }
+        .resolve-button { padding:0.625rem 1.25rem; border:none; border-radius:8px; font-weight:600; cursor:pointer; transition:all 0.3s; }
+        .resolve-button.yes { background:rgba(127,175,138,0.15); color:#5C9A6B; }
+        .resolve-button.yes:hover { background:rgba(127,175,138,0.25); }
+        .resolve-button.no { background:rgba(201,122,122,0.15); color:#A85E5E; }
+        .resolve-button.no:hover { background:rgba(201,122,122,0.25); }
+        .delete-button { background:#fff; color:#C97A7A; border:2px solid #C97A7A; padding:0.625rem 1.25rem; border-radius:8px; font-weight:600; cursor:pointer; transition:all 0.3s; }
+        .delete-button:hover { background:#C97A7A; color:#fff; }
+
+        /* Leaderboard with tabs */
+        .lb-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem; flex-wrap:wrap; gap:1rem; }
+        .lb-header h2 { font-family:'Crimson Pro',serif; font-size:1.75rem; }
+        .lb-tabs { display:flex; gap:0.5rem; }
+        .lb-tab { background:#fff; border:2px solid #E5DFE3; color:#6B646A; padding:0.5rem 1rem; border-radius:8px; font-weight:600; font-size:0.85rem; cursor:pointer; transition:all 0.3s; }
+        .lb-tab:hover { border-color:#8B6F8E; color:#8B6F8E; }
+        .lb-tab.active { background:#8B6F8E; border-color:#8B6F8E; color:#fff; }
+
+        .leaderboard-table { background:rgba(250,248,245,0.5); border-radius:12px; overflow:hidden; }
+        .table-header, .table-row { display:grid; grid-template-columns:80px 1fr 100px 100px 100px; gap:1rem; padding:1rem 1.5rem; align-items:center; }
+        .table-header { background:rgba(139,111,142,0.1); font-weight:600; font-size:0.875rem; text-transform:uppercase; letter-spacing:0.5px; }
+        .table-row { border-bottom:1px solid #E5DFE3; }
+        .table-row:last-child { border-bottom:none; }
+        .table-row:hover { background:rgba(139,111,142,0.05); }
+        .table-row.top-row { background:rgba(212,160,23,0.06); }
+        .rank { font-weight:600; color:#8B6F8E; font-size:1.1rem; }
+        .username { color:#3E2F3C; font-weight:500; }
+        .tier-inline { font-size:0.9rem; }
+        .points { font-weight:600; color:#5C9A6B; }
+
+        /* RESPONSIVE */
+        @media(max-width:768px){
+            .hero-title { font-size:2.5rem; }
+            .nav-content { padding:1rem; }
+            .predictions-grid { grid-template-columns:1fr; }
+            .features { grid-template-columns:1fr; }
+            .form-row { grid-template-columns:1fr; }
+            .table-header,.table-row { grid-template-columns:50px 1fr 70px 70px 70px; gap:0.4rem; padding:0.75rem 0.8rem; font-size:0.8rem; }
+            .choice-buttons { grid-template-columns:1fr; }
+            .admin-pred-actions { flex-direction:column; }
+            .resolve-button,.delete-button { width:100%; }
+            .card-actions { grid-template-columns:1fr; }
+            .share-stats { flex-direction:column; }
+            .modal-content { padding:1.5rem; max-width:95%; }
+            .lb-header { flex-direction:column; align-items:flex-start; }
+        }
+    </style>
+</body>
+</html>
